@@ -279,5 +279,15 @@ module GameData
     TrainerExpert.load
     Metadata.load
     MapMetadata.load
+
+    Species.each { |s|
+      s.moves.each { |m|
+        if m[1] == :SONICBOOM && m[0] < 12
+          m[0] = 12
+        elsif m[1] == :DRAGONRAGE && m[0] < 25
+          m[0] = 25
+        end
+      }
+    }
   end
 end

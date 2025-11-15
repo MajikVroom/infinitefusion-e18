@@ -281,13 +281,19 @@ module GameData
     MapMetadata.load
 
     Species.each { |s|
+      re_sort = false
       s.moves.each { |m|
         if m[1] == :SONICBOOM && m[0] < 12
           m[0] = 12
+          re_sort = true
         elsif m[1] == :DRAGONRAGE && m[0] < 25
           m[0] = 25
+          re_sort = true
         end
       }
+      if re_sort
+        s.moves.sort_by! { |m| m[0]}
+      end
     }
   end
 end

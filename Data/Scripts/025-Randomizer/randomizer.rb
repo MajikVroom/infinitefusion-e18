@@ -42,56 +42,79 @@ end
 
 def get_randomized_bst_hash(poke_list, bst_range, show_progress = true)
   bst_hash = Hash.new
-  for i in 1..NB_POKEMON
-    show_shuffle_progress(i) if show_progress
+  current_unused_list = poke_list.shuffle
+  next_unused_list = []
+  used_list = []
+  legendary_list = []
+  includeLegendaries = $game_switches[SWITCH_RANDOM_WILD_LEGENDARIES]
+
+  worst_match = 0
+
+  for i in (1..NB_POKEMON)
+    current_species = GameData::Species.get(i)
+  end
+
+  for i in (1..NB_POKEMON).to_a.shuffle
+    show_shuffle_progress(used_list.size+1) if show_progress
     baseStats = getBaseStatsFormattedForRandomizer(i)
     statsTotal = getStatsTotal(baseStats)
+    
+    current_species = GameData::Species.get(i)
 
-    targetStats_max = statsTotal + bst_range
-    targetStats_min = statsTotal - bst_range
-    max_bst_allowed = targetStats_max
-    min_bst_allowed = targetStats_min
-    #if a match, add to hash, remove from array, and cycle to next poke in dex
+    current_bst_range = bst_range
+    max_bst_allowed = statsTotal + bst_range
+    min_bst_allowed = statsTotal - bst_range
 
-    #only randomize legendaries to legendaries if Allow Legendaries not enabled
-    #
+    playShuffleSE(used_list.size+1)
 
-    #
-    # if !$game_switches[SWITCH_RANDOM_WILD_LEGENDARIES]
-    #   current_species = GameData::Species.get(i).id
-    #   random_poke_species = GameData::Species.get(random_poke).id
-    #   next if !legendaryOk(current_species,random_poke_species,$game_switches[SWITCH_RANDOM_WILD_LEGENDARIES])
-    #
-    #   if !is_legendary(current_species)
-    #     next if is_legendary(random_poke_species,true)
-    #   else
-    #     next if !is_legendary(random_poke_species,true)
-    #   end
-    # end
-    playShuffleSE(i)
-    random_poke = poke_list.sample
-    random_poke_bst = getStatsTotal(getBaseStatsFormattedForRandomizer(random_poke))
     j = 0
+    found = false
+    reset_count = 0
+    while !found
+      if current_unused_list.size == 0
+        current_unused_list = next_unused_list.shuffle
+        next_unused_list = []
+        if reset_count > 1
+          # print("Refilled list. Progress: i=" + i.to_s + ", j=" + j.to_s + ". next size=" + next_unused_list.size.to_s + ", used size=" + used_list.size.to_s)
+          bst_range *= 1.1
+          max_bst_allowed = statsTotal + bst_range
+          min_bst_allowed = statsTotal - bst_range
+          already_reset = true
+        end
+        reset_count += 1
+      end
+        
+      while !found && current_unused_list.size > 0
+        random_poke = current_unused_list.shift
+        random_poke_bst = getStatsTotal(getBaseStatsFormattedForRandomizer(random_poke))
+        random_poke_species = GameData::Species.get(random_poke)
 
-    includeLegendaries = $game_switches[SWITCH_RANDOM_WILD_LEGENDARIES]
-    current_species = GameData::Species.get(i).id
-    random_poke_species = GameData::Species.get(random_poke).id
-    while (random_poke_bst <= min_bst_allowed || random_poke_bst >= max_bst_allowed) || !legendaryOk(current_species,random_poke_species,includeLegendaries)
-      random_poke = poke_list.sample
-      random_poke_species = GameData::Species.get(random_poke).id
-      #todo: right now, the main function uses dex numbers, but the legendaryOK check needs the ids.
-      # This can be a hit on performance to recalculate the ids from the dex numbers.
-      # The function should be optimized to just use the ids everywhere
+        if (random_poke_bst <= min_bst_allowed || random_poke_bst >= max_bst_allowed) || !legendaryOk(current_species.id,random_poke_species.id,includeLegendaries)
+          next_unused_list.push(random_poke)
+          j += 1
+        else
+          if j > 300
+            print("Replaced " + current_species.name + "(" + statsTotal.to_s + ") with " + random_poke_species.name + "(" + random_poke_bst.to_s + ") after " + j.to_s + " cycles")
+            print("Gen'd=" + used_list.size.to_s + " reset_count=" + reset_count.to_s + " min: " + min_bst_allowed.to_s + " max: " + max_bst_allowed.to_s)
+          end
 
-      random_poke_bst = getStatsTotal(getBaseStatsFormattedForRandomizer(random_poke))
-      j += 1
-      if j % 5 == 0 #to avoid infinite loops if can't find anything
-        min_bst_allowed -= 1
-        max_bst_allowed += 1
+          if (includeLegendaries)
+            # The whole point of this rewrite is to avoid duplication in the BST hash mapping. But we also want to keep existing legendaries legendary.
+            # Compromise: ... TODO
+            if !is_legendary(current_species.id) && is_legendary(random_poke_species.id)
+              used_legendaries_list.push()
+            end
+          end
+
+          used_list.push(random_poke)
+          bst_hash[i] = random_poke
+          worst_match = [worst_match, (statsTotal - random_poke_bst).abs].max
+          found = true
+        end
       end
     end
-    bst_hash[i] = random_poke
   end
+  print("Worst BST spread: " + worst_match.to_s)
   return bst_hash
 end
 
@@ -127,7 +150,9 @@ def Kernel.pbShuffleDex(range = 50, type = 0)
   if !pokemon_list #when not enough custom sprites
     pokemon_list = get_pokemon_list(should_include_fusions)
   end
-  $PokemonGlobal.psuedoBSTHash = get_randomized_bst_hash(pokemon_list, range, should_include_fusions)
+  while true
+    $PokemonGlobal.psuedoBSTHash = get_randomized_bst_hash(pokemon_list, range, should_include_fusions)
+  end
 end
 
 def itemCanBeRandomized(item)

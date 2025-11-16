@@ -275,6 +275,15 @@ module GameData
       return ret
     end
 
+    def evolutions_remaining(exclude_invalid = true)
+      evos = self.get_evolutions(exclude_invalid)
+      evo_depth = 0
+      evos.each do |evo|
+        evo_depth = [evo_depth, GameData::Species.get(evo[0]).evolutions_remaining(exclude_invalid) + 1].max
+      end
+      return evo_depth
+    end
+
     def get_family_evolutions(exclude_invalid = true)
       evos = self.get_evolutions(exclude_invalid)
       evos = evos.sort { |a, b| GameData::Species.get(a[0]).id_number <=> GameData::Species.get(b[0]).id_number }

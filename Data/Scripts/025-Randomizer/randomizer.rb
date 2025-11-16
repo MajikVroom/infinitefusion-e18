@@ -349,19 +349,30 @@ def tryRandomizeGiftPokemon(pokemon, dontRandomize = false)
 end
 
 def obtainRandomizedStarter(starterIndex)
-  case starterIndex
-  when 0
-    dexNumber =1
-  when 1
-    dexNumber = 4
-  else
-    dexNumber = 7
-  end
-  random_starter = $PokemonGlobal.psuedoBSTHash[dexNumber]
   if $game_switches[SWITCH_RANDOM_STARTER_FIRST_STAGE]
-    species = GameData::Species.get(random_starter)
-    random_starter = GameData::Species.get(species.get_baby_species(false)).id_number
+    remainingSkips = starterIndex
+    dexNumber = 1
+    while true
+      random_starter = $PokemonGlobal.psuedoBSTHash[dexNumber]
+      species = GameData::Species.get(random_starter)
+      baby_species = GameData::Species.get(species.get_baby_species(false))
+      random_starter = baby_species.id_number
+      if baby_species.evolutions_remaining(false) >= 2
+        # print("Orig(" + dexNumber.to_s + "): " + species.name + " Baby: " + baby_species.name + " EvoDepth: " + baby_species.evolutions_remaining(false).to_s)
+        return random_starter if remainingSkips == 0
+        remainingSkips -= 1
+      end
+      dexNumber += 1
+    end
+  else
+    case starterIndex
+    when 0
+      dexNumber =1
+    when 1
+      dexNumber = 4
+    else
+      dexNumber = 7
+    end
+    return $PokemonGlobal.psuedoBSTHash[dexNumber]
   end
-
-  return random_starter
 end
